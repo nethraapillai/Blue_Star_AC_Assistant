@@ -257,6 +257,11 @@ st.markdown(
 
 @st.cache_resource
 def load_database(index_path: str, index_timestamp: int):
+    index_file = Path(index_path) / "index.faiss"
+    if index_file.stat().st_mtime_ns != index_timestamp:
+        raise RuntimeError(
+            "The FAISS index changed during loading. Please rerun the app."
+        )
     embeddings = OllamaEmbeddings(model="nomic-embed-text")
     return FAISS.load_local(
         index_path,
@@ -308,14 +313,28 @@ def choose_suggestion(question):
     st.session_state.chat_started = True
 
 
-def retrieval_query(question):
+def retrieve_documents(database, question):
     normalized_question = question.casefold()
     if any(term in normalized_question for term in ("spec", "model number", "dimensions")):
-        return (
-            "Blue Star AC model number rated capacity voltage dimensions "
-            "indoor and outdoor units"
+        queries = (
+            "Nominal Tonnage Category Model Number Dimensions W x H x D mm "
+            "Indoor Unit Outdoor Unit",
+            "single phase supply 230 volts 50 Hz voltage tolerance plus or minus 5%",
         )
-    return question
+        documents = []
+        seen = set()
+        for query, count in zip(queries, (3, 1)):
+            for document in database.similarity_search(query, k=count):
+                key = (
+                    document.metadata.get("source"),
+                    document.metadata.get("page"),
+                    document.page_content,
+                )
+                if key not in seen:
+                    seen.add(key)
+                    documents.append(document)
+        return documents
+    return database.similarity_search(question, k=4)
 
 
 def display_message(message):
@@ -531,16 +550,20 @@ else:
         with st.chat_message("assistant", avatar="❄️"):
             with st.spinner("Searching the manual and preparing your answer…"):
                 try:
-                    docs = database.similarity_search(retrieval_query(question), k=4)
+                    docs = retrieve_documents(database, question)
                     if not docs:
                         answer = NO_ANSWER
                     else:
                         context = "\n\n".join(doc.page_content for doc in docs)
                         prompt = f"""
 You are a Blue Star AC manual assistant.
-Answer using ONLY the manual information below. Do not invent specifications,
-features, or instructions. If the answer is not present, say exactly:
-"{NO_ANSWER}"
+Answer using ONLY the manual information below. Never invent specifications,
+features, or instructions. For specification questions, list every value
+explicitly present, with its unit, including model numbers, capacity,
+refrigerant, unit dimensions, and supply voltage when available. Do not claim a
+value is missing if it appears in the context. Do not add commentary about
+unasked details. For other questions, provide supported details and state what
+is missing. If there are no relevant details, say exactly: "{NO_ANSWER}"
 
 MANUAL INFORMATION:
 {context}

@@ -1,17 +1,16 @@
 from pathlib import Path
-from langchain_ollama import OllamaEmbeddings
+
 from langchain_community.vectorstores import FAISS
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_ollama import ChatOllama, OllamaEmbeddings
+
 from faiss_index.ingest import build_index
 
 PROJECT_DIR = Path(__file__).resolve().parent
 DB_PATH = PROJECT_DIR / "faiss_db"
 
 build_index()
-
-from langchain_ollama import OllamaEmbeddings, ChatOllama
-from langchain_community.vectorstores import FAISS
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import StrOutputParser
 
 # STEP 1: Load the saved FAISS index (same embedding model as build_faiss.py)
 embeddings = OllamaEmbeddings(model="nomic-embed-text")
@@ -37,7 +36,7 @@ Question: {question}
 chain = prompt | llm | StrOutputParser()
 
 # STEP 3: Chat loop
-print("\nCollege chatbot ready! Type 'exit' to stop.\n")
+print("\nBlue Star AC assistant ready! Type 'exit' to stop.\n")
 
 while True:
     question = input("You: ")

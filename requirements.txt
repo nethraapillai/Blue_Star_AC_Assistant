@@ -1,3 +1,4 @@
+# OCR also requires the system packages tesseract-ocr and poppler-utils.
 streamlit
 langchain-community
 langchain-ollama

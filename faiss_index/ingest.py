@@ -59,10 +59,17 @@ def load_pdf_pages(pdf_path):
             )
 
             with Image.open(image_prefix.with_suffix(".png")) as page_image:
-                ocr_text = pytesseract.image_to_string(
+                page_text = pytesseract.image_to_string(
                     page_image,
                     config="--psm 6",
                 ).strip()
+                table_text = pytesseract.image_to_string(
+                    page_image.crop(
+                        (0, int(page_image.height * 0.62), page_image.width, page_image.height)
+                    ),
+                    config="--psm 6",
+                ).strip()
+                ocr_text = "\n".join(part for part in (page_text, table_text) if part)
 
             if ocr_text:
                 page = pages[page_number - 1]
