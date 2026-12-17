@@ -1,0 +1,8 @@
+streamlit
+langchain-community
+langchain-ollama
+langchain-text-splitters
+faiss-cpu
+pypdf
+Pillow
+pytesseract
