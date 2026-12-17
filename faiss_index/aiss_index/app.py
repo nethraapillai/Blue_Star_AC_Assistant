@@ -256,10 +256,10 @@ st.markdown(
 
 
 @st.cache_resource
-def load_database():
+def load_database(index_path: str, index_timestamp: int):
     embeddings = OllamaEmbeddings(model="nomic-embed-text")
     return FAISS.load_local(
-        str(DB_PATH),
+        index_path,
         embeddings,
         allow_dangerous_deserialization=True,
     )
@@ -308,6 +308,16 @@ def choose_suggestion(question):
     st.session_state.chat_started = True
 
 
+def retrieval_query(question):
+    normalized_question = question.casefold()
+    if any(term in normalized_question for term in ("spec", "model number", "dimensions")):
+        return (
+            "Blue Star AC model number rated capacity voltage dimensions "
+            "indoor and outdoor units"
+        )
+    return question
+
+
 def display_message(message):
     role = message["role"]
     avatar = "❄️" if role == "assistant" else "👤"
@@ -334,7 +344,10 @@ def display_message(message):
 
 
 try:
-    database = load_database()
+    database = load_database(
+        str(DB_PATH),
+        (DB_PATH / "index.faiss").stat().st_mtime_ns,
+    )
     llm = load_model()
 except Exception as exc:
     st.error(f"Could not load the AC manual knowledge base: {exc}")
@@ -518,7 +531,7 @@ else:
         with st.chat_message("assistant", avatar="❄️"):
             with st.spinner("Searching the manual and preparing your answer…"):
                 try:
-                    docs = database.similarity_search(question, k=4)
+                    docs = database.similarity_search(retrieval_query(question), k=4)
                     if not docs:
                         answer = NO_ANSWER
                     else:

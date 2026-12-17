@@ -1,53 +1,12 @@
-import time
 from pathlib import Path
-from pypdf import PdfReader
-from langchain_core.documents import Document
-from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_ollama import OllamaEmbeddings
 from langchain_community.vectorstores import FAISS
+from faiss_index.ingest import build_index
 
 PROJECT_DIR = Path(__file__).resolve().parent
-PDF_FOLDER = PROJECT_DIR / "pdfs"
 DB_PATH = PROJECT_DIR / "faiss_db"
 
-start = time.time()
-
-# STEP 1: Read every page of every PDF
-docs = []
-for file in sorted(PDF_FOLDER.glob("*.pdf")):
-    for i, page in enumerate(PdfReader(file).pages):
-        docs.append(Document(page_content=page.extract_text() or "",
-                             metadata={"source": file.name, "page": i + 1}))
-if not docs:
-    print("No PDF found!")
-    raise SystemExit
-print("Pages loaded:", len(docs))
-
-# STEP 2: Split into chunks
-splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
-chunks = splitter.split_documents(docs)
-print("Chunks:", len(chunks))
-
-# STEP 3: Embed in small batches
-embeddings = OllamaEmbeddings(model="nomic-embed-text")
-batch_size = 50
-
-# The first batch creates the FAISS index
-db = FAISS.from_documents(chunks[:batch_size], embeddings)
-print(f"Saved {min(batch_size, len(chunks))} / {len(chunks)} chunks")
-
-# The other batches are added to it
-for i in range(batch_size, len(chunks), batch_size):
-    db.add_documents(chunks[i:i + batch_size])
-    print(f"Saved {min(i + batch_size, len(chunks))} / {len(chunks)} chunks")
-
-# STEP 4: Save to disk (FAISS keeps everything in memory until you save)
-db.save_local(str(DB_PATH))
-print(f"Done in {time.time() - start:.0f} seconds")
-
-
-################################# New File ################################# 
-
+build_index()
 
 from langchain_ollama import OllamaEmbeddings, ChatOllama
 from langchain_community.vectorstores import FAISS
@@ -65,9 +24,9 @@ print("Chunks in database:", db.index.ntotal)
 llm = ChatOllama(model="llama3.2", temperature=0)
 
 prompt = ChatPromptTemplate.from_template("""
-You are a helpful college assistant.
-Answer ONLY using the context below.
-If the answer is not in the context, say "I don't know".
+You are a Blue Star AC manual assistant.
+Answer using ONLY the context below. Do not invent specifications or instructions.
+If the information is not present, say you could not find it in the manual.
 
 Context:
 {context}

@@ -47,7 +47,7 @@ def load_pdf_pages(pdf_path):
                     "-l",
                     str(page_number),
                     "-r",
-                    "300",
+                    "500",
                     "-png",
                     "-singlefile",
                     str(pdf_path),
@@ -76,35 +76,32 @@ def load_pdf_pages(pdf_path):
         document.metadata["page"] = document.metadata.get("page", 0) + 1
     return pages
 
-documents = []
+def build_index():
+    documents = []
 
-# Load PDF
-for pdf_path in sorted(PDF_FOLDER.glob("*.pdf")):
-    print("Loading:", pdf_path.name)
-    documents.extend(load_pdf_pages(pdf_path))
+    for pdf_path in sorted(PDF_FOLDER.glob("*.pdf")):
+        print("Loading:", pdf_path.name)
+        documents.extend(load_pdf_pages(pdf_path))
 
-if not documents:
-    print("No PDF found!")
-    raise SystemExit
+    if not documents:
+        raise FileNotFoundError(f"No PDF manuals found in {PDF_FOLDER}")
 
-print("Pages loaded:", len(documents))
+    print("Pages loaded:", len(documents))
 
-# Split text
-splitter = RecursiveCharacterTextSplitter(
-    chunk_size=1000,
-    chunk_overlap=150
-)
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=1000,
+        chunk_overlap=150,
+    )
+    chunks = splitter.split_documents(documents)
+    print("Chunks created:", len(chunks))
 
-chunks = splitter.split_documents(documents)
+    embeddings = OllamaEmbeddings(model="nomic-embed-text")
+    db = FAISS.from_documents(chunks, embeddings)
+    db.save_local(str(DB_PATH))
 
-print("Chunks created:", len(chunks))
+    print("Blue Star AC knowledge base created successfully!")
+    return db
 
-# Embeddings
-embeddings = OllamaEmbeddings(model="nomic-embed-text")
 
-# Create FAISS database
-db = FAISS.from_documents(chunks, embeddings)
-
-db.save_local(str(DB_PATH))
-
-print("Blue Star AC knowledge base created successfully!")
+if __name__ == "__main__":
+    build_index()
